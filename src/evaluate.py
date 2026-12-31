@@ -121,3 +121,33 @@ def plot_repeated(rep, alpha=M.ALPHA):
     ax.plot(x, beta.pdf(x), "k", label=f"Beta({k}, {n+1-k})")
     ax.set_xlabel("coverage"); ax.legend(fontsize=8); ax.set_title("Against theoretical coverage distribution")
     return fig
+
+
+def run_block(df, mask, seed=D.SEED, alpha=M.ALPHA):
+    """Stretch: test = a geographic block; train/calibration = random 75/25 of everything outside it."""
+    from sklearn.model_selection import train_test_split
+    out_df, blk = df[~mask].reset_index(drop=True), df[mask].reset_index(drop=True)
+    train, cal = train_test_split(out_df, test_size=0.25, random_state=seed)
+    Xtr, ytr = D.xy(train); Xc, yc = D.xy(cal); Xt, yt = D.xy(blk)
+    gbr = M.fit_gbr(Xtr, ytr, seed)
+    lo_m, hi_m = M.fit_quantiles(Xtr, ytr, alpha, seed)
+    iv = {"Split conformal": M.split_conformal(gbr, Xc, yc, Xt, alpha), "CQR": M.cqr(lo_m, hi_m, Xc, yc, Xt, alpha)}
+    rmse = float(np.sqrt(np.mean((yt - gbr.predict(Xt)) ** 2)))
+    return {m: summarize(yt, lo, hi) for m, (lo, hi) in iv.items()}, rmse, len(blk)
+
+
+def block_table(df, n_lat=3, n_lon=3):
+    """Hold out each cell of an n_lat x n_lon grid (quantile edges on all coordinates; cells with <300 rows skipped)."""
+    la = np.quantile(df.Latitude, np.linspace(0, 1, n_lat + 1)[1:-1]); lo = np.quantile(df.Longitude, np.linspace(0, 1, n_lon + 1)[1:-1])
+    gl, gn = np.digitize(df.Latitude, la), np.digitize(df.Longitude, lo)
+    rows = []
+    for i in range(n_lat):
+        for j in range(n_lon):
+            m = ((gl == i) & (gn == j)).to_numpy() if hasattr(gl, "to_numpy") else (gl == i) & (gn == j)
+            if m.sum() < 300:
+                continue
+            s, rmse, n = run_block(df, m)
+            rows.append({"lat cell": i, "lon cell": j, "n_test": n, "RMSE": rmse,
+                         "split coverage": s["Split conformal"]["coverage"], "CQR coverage": s["CQR"]["coverage"],
+                         "split width": s["Split conformal"]["mean_width"], "CQR width": s["CQR"]["mean_width"]})
+    return pd.DataFrame(rows)

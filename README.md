@@ -26,8 +26,11 @@ Coverage over 20 random splits (mean ± sd across splits; test n = 4,128 each). 
 
 Top income quintile coverage (20 splits): split conformal 0.851 ± 0.015, CQR 0.900 ± 0.012, Mondrian split 0.896 ± 0.017, Mondrian CQR 0.895 ± 0.017. The single-split subgroup table, the main plot, width-vs-income plot and the Beta(k, n+1-k) overlay are in the notebook.
 
+### Stretch: hold out a whole geographic block
+Test set = one cell of a 3 x 3 latitude/longitude grid; train and calibration = random 75/25 of everything else (7 cells with at least 300 rows). Coverage collapses: mean 0.77 for split conformal and 0.72 for CQR over the held-out blocks (target 0.90), worst block 0.57 and 0.54, best 0.89 and 0.88. A random split hides this because neighbouring block groups leak across it. Per-block table and plot are in the notebook (section 8). One seed, no repeats; cells are unequal in size.
+
 ## 6. Limitations
-- Random splits: neighbouring block groups are correlated, so coverage for a new region would likely be lower (see stretch goal section, if present, below).
+- Random splits: neighbouring block groups are correlated, so coverage for a new region would likely be lower (see the geographic hold-out below).
 - The target is capped at 5.0, so intervals near the top describe the recorded value, not the market value; capped rows get ~70% coverage.
 - Subgroup numbers from one split carry ±1-2 points of sampling noise; use the 20-split results.
 - Mondrian fixes only the groups it conditions on (income), not latitude or capped rows.
